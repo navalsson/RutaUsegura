@@ -7,6 +7,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import java.util.Calendar
+import pe.rutausegura.app.data.DecisionTreeRiskModel
+import pe.rutausegura.app.data.Lighting
+import pe.rutausegura.app.data.RiskInput
+import pe.rutausegura.app.data.RiskResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import pe.rutausegura.app.data.AlertItem
@@ -15,7 +21,7 @@ import pe.rutausegura.app.data.Profile
 import pe.rutausegura.app.data.Repository
 import pe.rutausegura.app.data.TripState
 
-enum class Screen { Welcome, Login, Register, StudentHome, StartTrip, ActiveTrip, ContactLink, ContactDash }
+enum class Screen { Welcome, Login, Register, StudentHome, StartTrip, ActiveTrip, ContactLink, ContactDash, Risk }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(app)
@@ -56,6 +62,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (screen) {
             Screen.Register, Screen.ContactLink, Screen.Login -> go(Screen.Welcome)
             Screen.StartTrip -> go(Screen.StudentHome)
+            Screen.Risk -> riskBack()
             else -> Unit
         }
     }
@@ -139,6 +146,72 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         tripActive = false
         myLat = null; myLng = null
         if (screen == Screen.ActiveTrip) go(Screen.StudentHome)
+    }
+
+    // ---------- MVP 3: ruta segura con IA ----------
+    val zonas = listOf("Zona universitaria", "Paradero principal", "Av. Balta", "Mercado Modelo", "Plaza de Armas")
+    var riskStep by mutableStateOf(1)
+        private set
+    var riskZone by mutableStateOf(zonas[0])
+        private set
+    var riskHour by mutableStateOf(currentHour())
+        private set
+    var riskDay by mutableStateOf(currentDay())
+        private set
+    var riskLight by mutableStateOf(Lighting.REGULAR)
+        private set
+    var riskReports by mutableStateOf<Int?>(null)
+        private set
+    var riskResult by mutableStateOf<RiskResult?>(null)
+        private set
+
+    private fun currentHour() = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    private fun currentDay() = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7
+
+    fun openRisk() {
+        riskStep = 1; riskResult = null; riskHour = currentHour(); riskDay = currentDay()
+        go(Screen.Risk)
+        loadReports()
+    }
+    fun changeRiskZone(z: String) { riskZone = z; loadReports() }
+    fun changeRiskHour(h: Int) { riskHour = ((h % 24) + 24) % 24 }
+    fun changeRiskDay(d: Int) { riskDay = d }
+    fun changeRiskLight(l: Lighting) { riskLight = l }
+    fun showRecommendation() { riskStep = 4 }
+
+    fun riskBack() {
+        when (riskStep) {
+            1 -> go(Screen.StudentHome)
+            3 -> riskStep = 1
+            4 -> riskStep = 3
+            else -> Unit
+        }
+    }
+
+    private fun loadReports() {
+        viewModelScope.launch {
+            riskReports = null
+            riskReports = repo.recentReports(riskZone)
+        }
+    }
+
+    fun analyzeRoute() {
+        viewModelScope.launch {
+            show(null)
+            riskStep = 2
+            delay(1500)
+            riskResult = DecisionTreeRiskModel.predict(RiskInput(riskHour, riskDay, riskLight, riskReports ?: 0))
+            riskStep = 3
+        }
+    }
+
+    fun reportZone(category: String) {
+        val p = profile ?: return
+        viewModelScope.launch {
+            repo.sendReport(p, riskZone, category)
+                .onSuccess { show("Reporte enviado. ¡Gracias por cuidar a la comunidad!", true); loadReports() }
+                .onFailure { show(it.message) }
+        }
     }
 
     // ---------- Contacto de confianza (HU-03) ----------

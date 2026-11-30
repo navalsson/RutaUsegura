@@ -74,6 +74,37 @@ class Repository(context: Context) {
         }
     }
 
+    // ---------- MVP 3: reportes colaborativos ----------
+    suspend fun sendReport(p: Profile, zone: String, category: String): Result<Unit> {
+        return try {
+            val ok = withTimeoutOrNull(8000) {
+                db.collection("reports").add(
+                    mapOf(
+                        "zone" to zone, "category" to category, "studentCode" to p.code,
+                        "createdAt" to System.currentTimeMillis()
+                    )
+                ).await()
+                true
+            }
+            if (ok == true) Result.success(Unit) else Result.failure(Exception(noConexion))
+        } catch (e: Exception) {
+            Result.failure(Exception(noConexion))
+        }
+    }
+
+    /** Cantidad de reportes de la zona en las últimas 24 horas (null si no hay conexión). */
+    suspend fun recentReports(zone: String): Int? {
+        val since = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        return try {
+            withTimeoutOrNull(8000) {
+                db.collection("reports").whereEqualTo("zone", zone).get().await()
+                    .documents.count { (it.getLong("createdAt") ?: 0L) >= since }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     suspend fun sendAlert(p: Profile, lat: Double, lng: Double): Result<String> {
         if (lat.isNaN() || lng.isNaN() || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
             return Result.failure(Exception("La ubicación no es válida. La alerta no fue enviada."))
