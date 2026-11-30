@@ -207,6 +207,7 @@ fun StudentHomeScreen(vm: AppViewModel) {
                 Text("No puedo mantener presionado: confirmar con un toque", fontSize = 15.sp, color = Azul)
             }
             BigButton("Iniciar viaje acompañado", onClick = { vm.go(Screen.StartTrip) }, color = Azul)
+            BigButton("Ruta segura con IA (MVP 3)", onClick = { vm.openRisk() }, color = Verde)
             BigButton("Llamar a la Policía (105)", onClick = {
                 try { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:105"))) } catch (e: Exception) {}
             }, color = Rojo, outlined = true)

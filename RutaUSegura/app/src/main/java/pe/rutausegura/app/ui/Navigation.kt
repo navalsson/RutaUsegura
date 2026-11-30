@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 
 @Composable
 fun AppRoot(vm: AppViewModel) {
-    BackHandler(enabled = vm.screen in listOf(Screen.Register, Screen.StartTrip, Screen.ContactLink, Screen.Login)) { vm.back() }
+    BackHandler(enabled = vm.screen in listOf(Screen.Register, Screen.StartTrip, Screen.ContactLink, Screen.Login, Screen.Risk)) { vm.back() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (vm.screen) {
             Screen.Welcome -> WelcomeScreen(vm)
@@ -20,6 +20,7 @@ fun AppRoot(vm: AppViewModel) {
             Screen.ActiveTrip -> ActiveTripScreen(vm)
             Screen.ContactLink -> ContactLinkScreen(vm)
             Screen.ContactDash -> ContactDashScreen(vm)
+            Screen.Risk -> RiskScreen(vm)
         }
     }
 }
